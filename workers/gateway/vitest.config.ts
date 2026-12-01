@@ -15,8 +15,13 @@ const resolved = [
 ].map(
   (name) => [name, unstable_readConfig({ config: configPath, env: name || undefined })] as const,
 );
+// An env without ENVIRONMENT is left out (wrangler types vars as possibly undefined, which
+// a binding cannot carry), so the tests see it missing rather than set.
 const committedEnvironments = Object.fromEntries(
-  resolved.map(([name, config]) => [name, config.vars.ENVIRONMENT]),
+  resolved.flatMap(([name, config]) => {
+    const value = config.vars.ENVIRONMENT;
+    return value === undefined ? [] : [[name, value] as const];
+  }),
 );
 
 /** Each committed environment's required secret names (null: no `secrets` block) and vars. */
@@ -80,8 +85,8 @@ export default defineConfig({
           TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
           // Test-only draw key for the CanvasDO hosted here. Real keys are Workers secrets.
           ITEM_DRAW_KEY: 'test-only-item-draw-key',
-          // The committed top-level value, overriding whatever .dev.vars says.
-          ENVIRONMENT: committedEnvironments[''],
+          // The committed top-level value, overriding whatever .dev.vars says (null if unset).
+          ENVIRONMENT: committedEnvironments[''] ?? null,
           // Test-only: lets the tests check that no committed environment is `dev`.
           COMMITTED_ENVIRONMENTS: committedEnvironments,
           // Test-only: lets the tests check each environment requires the secrets it uses.
